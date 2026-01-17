@@ -4,30 +4,32 @@ import logging
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqdm import tqdm
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Setup detailed logging
 logging.basicConfig(filename='stress_test.log', level=logging.DEBUG, 
                     format='%(asctime)s - %(levelname)s - %(message)s')
+URL_POST = os.getenv('URL_POST')
+URL_GET = os.getenv('URL_GET')
 
-# Your endpoints (replace with real, e.g., 'http://your-domain.com/')
-POST_ENDPOINT = 'http://localhost:8080/urls'
-GET_ENDPOINT_BASE = 'http://localhost:8080/urls/'  # Will append short_url
+POST_ENDPOINT = URL_POST
+GET_ENDPOINT_BASE = URL_GET
 
-INPUT_CSV = 'majestic_million.csv'  # Columns include 'Domain'
+INPUT_CSV = 'majestic_million.csv'
 OUTPUT_CSV = 'short_urls.csv'  # original -> short_url mappings
 
-# Number of GET queries per short URL
-GET_QUERIES_PER_URL = 5
+GET_QUERIES_PER_URL = 3
 
-# Max concurrent requests (increased for stress; lower if server overloads)
 MAX_WORKERS = 2
 
-# Headers (no auth)
 HEADERS = {'Content-Type': 'application/json'}
 
 def shorten_url(original_url):
     try:
-        payload = {'longURL': original_url, 'userId': None}
+        payload = {'longUrl': original_url, 'userId': None}
         response = requests.post(POST_ENDPOINT, json=payload, headers=HEADERS, timeout=10)
         
         logging.debug(f'POST response for {original_url}: status={response.status_code}, body={response.text}')
@@ -50,7 +52,6 @@ def shorten_url(original_url):
 
 
 def query_short_url(short_url, query_num):
-    """Send GET to query short URL (no redirect follow)."""
     try:
         start_time = time.time()
         full_url = f'{GET_ENDPOINT_BASE}{short_url}'
@@ -63,9 +64,8 @@ def query_short_url(short_url, query_num):
         logging.error(f'Failed GET #{query_num} for {short_url}: {str(e)}')
 
 def main():
-    # Load domains from Majestic CSV, prepend 'https://'
     df = pd.read_csv(INPUT_CSV)
-    original_urls = ['https://' + domain for domain in df['Domain'].tolist()][:1000]
+    original_urls = ['https://' + domain for domain in df['Domain'].tolist()][:100]
     #original_urls = ['https://google.com', 'https://example.com', 'https://wikipedia.org'][:3]
 
     logging.info(f'Starting stress test with {len(original_urls)} URLs')
